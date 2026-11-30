@@ -1,0 +1,19 @@
+<b><#selectbg_g>November 28,2021</#></b>
+
+  <*> Bringup SkyWalker-ハルカ-Haruka</*>
+  <*> Merged Linux 4.4.293</*>
+  <*> [SQUASH] Revert some Previous Reverted Commits</*>
+
+<b><#selectbg_g>November 15,2021</#></b>
+
+  <*> subsystem_restart: Always performs soft resets when subsystems crash</*>
+  <*> Revert "soc: qcom: subsystem_restart: Prevent kernel panic caused by modem crash"</*>
+  <*> sound: Add Earpiece Gain</*>
+  <*> Fixed Sound Issues for some ROMs</*>
+  
+<b><#selectbg_g>November 14,2021</#></b>  
+
+  <*> power: hack fg_get_battery_temp to report reading from pa_therm0 as battery temperature</*>
+  <*> Revert "power: qpnp-fg-gen3: increase battery temp reading precision"</*>
+  <*> Merged Linux 4.4.292</*>
+  <*> adreno_idler: Enable by default and Tune it</*>
