@@ -1,0 +1,58 @@
+name: Import Branch — Tanpa Fork 2
+on:
+  workflow_dispatch:
+    inputs:
+      source_repo:
+        description: 'Repo Sumber'
+        required: true
+        type: string
+        default: 'RyuujiX/android_kernel_asus_sdm660'
+      source_branch:
+        description: 'Branch yang mau diambil'
+        required: true
+        type: string
+        default: 'r5/hmp'
+      new_branch_name:
+        description: 'Nama branch baru di repo kamu'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  import-branch:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ambil kode dari sumber
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ inputs.source_repo }}
+          ref: ${{ inputs.source_branch }}
+          path: source-code
+          fetch-depth: 0
+
+      - name: Bersihkan folder workflow dari sumber → biar gak diblokir
+        run: |
+          cd source-code
+          rm -rf .github/workflows .github/workflowsxx
+          echo "✅ Folder workflow dibersihkan"
+
+      - name: Buat orphan branch bersih → push ke repo kamu
+        run: |
+          cd source-code
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+
+          # Orphan branch = commit pertama tanpa history lama
+          # → object badFilemode tidak ikut, push pasti lolos fsck GitHub
+          git checkout --orphan clean-import
+          git rm -rf --cached . > /dev/null
+          git add -A
+          git commit -m "Import dari ${{ inputs.source_repo }} @ ${{ inputs.source_branch }}"
+
+          # Push ke repo sendiri (force, karena akan menimpa branch jika ada)
+          git remote add myrepo "https://x-access-token:${{ secrets.PAT_TOKEN }}@github.com/${{ github.repository }}.git"
+          git push myrepo "clean-import:${{ inputs.new_branch_name }}" --force
+
+          echo "✅ Sukses! Branch '${{ inputs.new_branch_name }}' sudah masuk ke repo kamu"
