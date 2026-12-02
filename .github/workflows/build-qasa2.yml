@@ -10,7 +10,7 @@ on:
       branch:
         description: 'Branch repo'
         required: true
-        default: 'r5-hmp-ryujix'
+        default: 'r7-hmp-ryujix'
 
 jobs:
   build:
