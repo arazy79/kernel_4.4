@@ -10,7 +10,7 @@ on:
       branch:
         description: 'Branch / tag / commit yang di-checkout'
         required: true
-        default: 'r5-hmp-ryujix'
+        default: 'r5-hmp-ryujix-ori'
       defconfig:
         description: 'Nama file defconfig (dicari otomatis di arch/arm64/configs)'
         required: true
@@ -102,6 +102,18 @@ jobs:
             drivers/staging/qca-wifi-host-cmn
 
           rm -rf /tmp/nfi
+
+      - name: Apply qcacld-3.0 compatibility fix
+        working-directory: kernel
+        run: |
+          set -e
+          FILE="drivers/staging/qcacld-3.0/core/hdd/src/wlan_hdd_ioctl.c"
+
+          if [ -f "$FILE" ] && \
+             ! grep -q '#include <linux/compat.h>' "$FILE"; then
+            sed -i '/#include <wlan_hdd_includes.h>/a #include <linux/compat.h>' "$FILE"
+            echo "Ditambahkan <linux/compat.h> ke $FILE"
+          fi
 
       - name: Fetch NonGKI builder repo (patch + hook script)
         run: |
