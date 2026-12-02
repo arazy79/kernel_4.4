@@ -103,7 +103,7 @@ jobs:
 
           rm -rf /tmp/nfi
 
-       - name: Apply qcacld-3.0 compatibility fix
+      - name: Apply qcacld-3.0 compatibility fix
         working-directory: kernel
         run: |
           set -euo pipefail
