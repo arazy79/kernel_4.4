@@ -1,4 +1,4 @@
-name: -- build 4.4 ryuujix
+name: -- build 4.4 r5 HMP
 on:
   workflow_dispatch:
     inputs:
