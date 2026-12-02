@@ -1,4 +1,5 @@
 name: Kernel Build X00TD 4.4 r9 hmp
+
 on:
   workflow_dispatch:
     inputs:
@@ -9,7 +10,7 @@ on:
       branch:
         description: 'Branch repo'
         required: true
-        default: 'r9/hmp'
+        default: 'r5-hmp-ryujix'
 
 jobs:
   build:
