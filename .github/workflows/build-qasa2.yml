@@ -19,8 +19,8 @@ jobs:
 
     env:
       ARCH: arm64
-      CROSS_COMPILE: aarch64-linux-android-
-      CROSS_COMPILE_ARM32: arm-linux-androideabi-
+      CROSS_COMPILE: aarch64-linux-gnu-
+      CROSS_COMPILE_ARM32: arm-linux-gnueabi-
 
     steps:
       - name: Checkout kernel source
@@ -31,27 +31,29 @@ jobs:
           path: kernel
           submodules: recursive
 
-      - name: Replace WiFi drivers with NFI SkyWalker (CAF 9.2)
+      - name: Replace WiFi Drivers with NFI SkyWalker (CAF 9.2)
         working-directory: kernel
         run: |
           git config --global user.email "ci@github.com"
           git config --global user.name "GitHub Actions"
-
+          
           git clone --depth 1 https://github.com/RyuujiX/NFI_SkyWalker.git /tmp/nfi
-
+          
+          # Hapus 3 folder WiFi lama (CAF 7.2)
           rm -rf drivers/staging/qcacld-3.0
           rm -rf drivers/staging/fw-api
           rm -rf drivers/staging/qca-wifi-host-cmn
-
+          
+          # Copy 3 folder WiFi baru dari NFI (CAF 9.2)
           cp -rf /tmp/nfi/drivers/staging/qcacld-3.0 drivers/staging/
           cp -rf /tmp/nfi/drivers/staging/fw-api drivers/staging/
           cp -rf /tmp/nfi/drivers/staging/qca-wifi-host-cmn drivers/staging/
-
+          
           git add drivers/staging/
           git commit -m "wifi: replace qcacld-3.0/fw-api/qca-wifi-host-cmn with NFI SkyWalker CAF 9.2"
-
+          
           rm -rf /tmp/nfi
-
+          
       - name: Cache ccache
         uses: actions/cache@v4
         with:
@@ -66,133 +68,107 @@ jobs:
           sudo apt-get update -qq
           sudo apt-get install -y --no-install-recommends \
             bc bison build-essential ccache flex git \
-            libncurses-dev libssl-dev python2 rsync unzip zip \
-            curl xz-utils
-
-      - name: Download AOSP GCC 4.9 toolchains
-        run: |
-          set -e
-
-          TOOLCHAIN_ROOT="$GITHUB_WORKSPACE/toolchains"
-          mkdir -p "$TOOLCHAIN_ROOT"
-
-          git clone --depth 1 --branch master \
-            https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/aarch64/aarch64-linux-android-4.9 \
-            "$TOOLCHAIN_ROOT/aarch64"
-
-          git clone --depth 1 --branch master \
-            https://android.googlesource.com/platform/prebuilts/gcc/linux-x86/arm/arm-linux-androideabi-4.9 \
-            "$TOOLCHAIN_ROOT/arm"
-
-          echo "AARCH64_TOOLCHAIN=$TOOLCHAIN_ROOT/aarch64" >> "$GITHUB_ENV"
-          echo "ARM32_TOOLCHAIN=$TOOLCHAIN_ROOT/arm" >> "$GITHUB_ENV"
-          echo "$TOOLCHAIN_ROOT/aarch64/bin" >> "$GITHUB_PATH"
-          echo "$TOOLCHAIN_ROOT/arm/bin" >> "$GITHUB_PATH"
+            gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi \
+            libncurses-dev libssl-dev
 
       - name: Configure ccache
         run: |
           ccache --max-size=2G
           ccache --zero-stats
 
-      - name: Set compiler variables
+      - name: Set sanitized vars
         run: |
-          echo "CROSS_COMPILE=$AARCH64_TOOLCHAIN/bin/aarch64-linux-android-" >> "$GITHUB_ENV"
-          echo "CROSS_COMPILE_ARM32=$ARM32_TOOLCHAIN/bin/arm-linux-androideabi-" >> "$GITHUB_ENV"
+          BRANCH_SAFE=$(echo "${{ github.event.inputs.branch }}" | tr '/' '-')
+          echo "BRANCH_SAFE=$BRANCH_SAFE" >> $GITHUB_ENV
 
-      - name: Debug toolchains and defconfig
+      - name: Debug check defconfig
         run: |
-          "$AARCH64_TOOLCHAIN/bin/aarch64-linux-android-gcc" --version
-          "$ARM32_TOOLCHAIN/bin/arm-linux-androideabi-gcc" --version
-
+          echo "Branch: ${{ github.event.inputs.branch }}"
           echo "Defconfig: ${{ github.event.inputs.defconfig }}"
-          find kernel/arch/arm64/configs \
-            -name "${{ github.event.inputs.defconfig }}" \
-            -print
+          echo ""
+          echo "=== Auto-detect ==="
+          FOUND=$(find kernel/arch/arm64/configs -name "${{ github.event.inputs.defconfig }}" | head -1)
+          if [ -n "$FOUND" ]; then
+            echo "FOUND: $FOUND"
+          else
+            echo "NOT FOUND"
+          fi
+          echo ""
+          echo "=== All defconfigs ==="
+          find kernel/arch/arm64/configs -name "*defconfig*" | sort
 
       - name: Make defconfig
         working-directory: kernel
         run: |
           DEFCONFIG_NAME="${{ github.event.inputs.defconfig }}"
           DEFCONFIG_PATH=$(find arch/arm64/configs -name "$DEFCONFIG_NAME" | head -1)
-
           if [ -z "$DEFCONFIG_PATH" ]; then
             echo "ERROR: $DEFCONFIG_NAME not found"
             find arch/arm64/configs -name "*defconfig*" | sort
             exit 1
           fi
-
           DEFCONFIG_REL="${DEFCONFIG_PATH#arch/arm64/configs/}"
-
-          make -j"$(nproc)" \
+          echo "Make target: $DEFCONFIG_REL"
+          make -j$(nproc) \
             ARCH=arm64 \
             O=out \
-            CC="ccache $CROSS_COMPILE/gcc" \
-            CROSS_COMPILE="$CROSS_COMPILE" \
-            CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
+            CC="ccache aarch64-linux-gnu-gcc" \
+            CROSS_COMPILE=$CROSS_COMPILE \
+            CROSS_COMPILE_ARM32=$CROSS_COMPILE_ARM32 \
             "$DEFCONFIG_REL"
 
       - name: Build kernel
         working-directory: kernel
         run: |
-          export KCFLAGS="-Wno-error \
-            -Wno-pointer-sign \
-            -Wno-maybe-uninitialized \
-            -Wno-format-overflow \
-            -Wno-attribute-alias \
-            -Wno-array-bounds \
-            -Wno-incompatible-pointer-types \
-            -Wno-enum-int-mismatch \
-            -Wno-misleading-indentation"
-
-          make -j"$(nproc)" \
+          make -j$(nproc) \
             ARCH=arm64 \
             O=out \
-            CC="ccache $CROSS_COMPILE/gcc" \
-            CROSS_COMPILE="$CROSS_COMPILE" \
-            CROSS_COMPILE_ARM32="$CROSS_COMPILE_ARM32" \
-            KCFLAGS="$KCFLAGS" \
+            CC="ccache aarch64-linux-gnu-gcc" \
+            CROSS_COMPILE=$CROSS_COMPILE \
+            CROSS_COMPILE_ARM32=$CROSS_COMPILE_ARM32 \
+            KCFLAGS="-Wno-error -Wno-enum-int-mismatch -Wno-incompatible-pointer-types -Wno-misleading-indentation" \
             WERROR=0 \
             Image.gz dtbs
 
       - name: Pack Image.gz-dtb
         working-directory: kernel
         run: |
+          echo "=== All DTBs ==="
+          find out/arch/arm64/boot/dts -name "*.dtb" | sort
+          echo ""
           DTB_PATH=""
-
-          for pattern in sdm636 sdm660; do
-            FOUND=$(find out/arch/arm64/boot/dts \
-              -name "${pattern}*.dtb" \
-              | sort | head -1)
-
+          for pattern in "sdm636" "sdm660"; do
+            FOUND=$(find out/arch/arm64/boot/dts -name "${pattern}*.dtb" | sort | head -1)
             if [ -n "$FOUND" ]; then
               DTB_PATH="$FOUND"
               echo "DTB selected: $DTB_PATH"
               break
             fi
           done
-
-          if [ -z "$DTB_PATH" ]; then
-            echo "ERROR: No SDM636/SDM660 DTB found"
-            find out/arch/arm64/boot/dts -name "*.dtb" -print
+          if [ -n "$DTB_PATH" ]; then
+            if [ ! -f out/arch/arm64/boot/Image.gz ]; then
+              echo "ERROR: Image.gz missing"
+              exit 1
+            fi
+            cat out/arch/arm64/boot/Image.gz "$DTB_PATH" > out/arch/arm64/boot/Image.gz-dtb
+            ls -lh out/arch/arm64/boot/Image.gz-dtb
+          else
+            echo "ERROR: No sdm636/sdm660 DTB found"
+            find out/arch/arm64/boot/dts -name "*.dtb" | sort
             exit 1
           fi
-
-          if [ ! -f out/arch/arm64/boot/Image.gz ]; then
-            echo "ERROR: Image.gz missing"
-            exit 1
-          fi
-
-          cat out/arch/arm64/boot/Image.gz "$DTB_PATH" \
-            > out/arch/arm64/boot/Image.gz-dtb
-
-          ls -lh out/arch/arm64/boot/Image.gz-dtb
 
       - name: Build summary
         if: always()
         run: |
           echo "=== Boot files ==="
-          ls -lh kernel/out/arch/arm64/boot/ 2>/dev/null || true
-          ccache --show-stats 2>/dev/null || true
+          ls -lh kernel/out/arch/arm64/boot/ 2>/dev/null || echo "(empty)"
+          echo ""
+          echo "=== DTBs ==="
+          find kernel/out/arch/arm64/boot/dts -name "sdm*.dtb" 2>/dev/null | head -20 || echo "(none)"
+          echo ""
+          echo "=== ccache stats ==="
+          /usr/bin/ccache --show-stats 2>/dev/null || ccache --show-stats 2>/dev/null || echo "ccache not in PATH"
 
       - name: Upload artifacts
         if: always()
