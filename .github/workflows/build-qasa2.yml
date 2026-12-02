@@ -1,4 +1,4 @@
-name: -- Build X00TD 4.4 r9 hmp
+name: -- Build 4.4 r7 hmp
 
 on:
   workflow_dispatch:
