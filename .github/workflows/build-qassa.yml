@@ -9,11 +9,11 @@ on:
       branch:
         description: 'Branch / tag / commit yang di-checkout'
         required: true
-        default: '10-miui'
+        default: 'r5-hmp-ryujix'
       defconfig:
         description: 'Nama file defconfig (dicari otomatis di arch/arm64/configs)'
         required: true
-        default: 'X00T_defconfig'
+        default: 'X00TD_defconfig'
       toolchain:
         description: 'gnu = gcc 13 bawaan Ubuntu 24.04 (default, sudah terbukti boot) | llvm = Proton clang 13 | gcc = GCC 9 (Ubuntu 22.04 cross, lewat apt)'
         type: choice
