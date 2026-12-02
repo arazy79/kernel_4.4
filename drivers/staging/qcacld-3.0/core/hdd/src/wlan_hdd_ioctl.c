@@ -20,7 +20,6 @@
 
 #include "osif_sync.h"
 #include <wlan_hdd_includes.h>
-#include <linux/compat.h>
 #include <wlan_hdd_wowl.h>
 #include <wlan_hdd_stats.h>
 #include "cfg_ucfg_api.h"
