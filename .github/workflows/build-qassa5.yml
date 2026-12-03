@@ -1,4 +1,4 @@
-name: -- build 4.4 ryuujix
+name: -- build 4.4 ryuujix a10 wifi
 on:
   workflow_dispatch:
     inputs:
