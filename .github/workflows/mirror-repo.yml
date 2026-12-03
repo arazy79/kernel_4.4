@@ -1,0 +1,30 @@
+name: Mirror Repo Publik ke Akun Saya
+on:
+  workflow_dispatch:
+    inputs:
+      source_url:
+        description: 'URL repo sumber (contoh: https://github.com/user/repo.git)'
+        required: true
+      target_repo:
+        description: 'Repo tujuan di akunmu (contoh: arazy79/kernel_4.4_A10)'
+        required: true
+
+jobs:
+  mirror:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Mirror repo
+        env:
+          SOURCE: ${{ github.event.inputs.source_url }}
+          TARGET: ${{ github.event.inputs.target_repo }}
+          TOKEN: ${{ secrets.TARGET_PAT }}
+        run: |
+          # Clone langsung dari repo publik orang lain
+          git clone --bare "$SOURCE" repo
+          cd repo
+          # Ubah tujuan push ke repo kamu
+          git remote set-url --push origin "https://x-access-token:${TOKEN}@github.com/${TARGET}.git"
+          # Ambil semua branch/tag
+          git fetch --prune --prune-tags origin
+          # Push SEMUA ke repo barumu
+          git push --prune origin 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*' --force
