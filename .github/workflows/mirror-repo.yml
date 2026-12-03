@@ -19,12 +19,8 @@ jobs:
           TARGET: ${{ github.event.inputs.target_repo }}
           TOKEN: ${{ secrets.TARGET_PAT }}
         run: |
-          # Clone langsung dari repo publik orang lain
           git clone --bare "$SOURCE" repo
           cd repo
-          # Ubah tujuan push ke repo kamu
           git remote set-url --push origin "https://x-access-token:${TOKEN}@github.com/${TARGET}.git"
-          # Ambil semua branch/tag
           git fetch --prune --prune-tags origin
-          # Push SEMUA ke repo barumu
           git push --prune origin 'refs/heads/*:refs/heads/*' 'refs/tags/*:refs/tags/*' --force
