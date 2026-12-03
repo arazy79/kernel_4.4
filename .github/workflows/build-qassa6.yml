@@ -94,7 +94,7 @@ jobs:
           set -e
           git config --global user.email "ci@github.com"
           git config --global user.name "GitHub Actions"
-          SHA=ec8656af53d9ee2eb544cc56654ca40f24934e67
+          SHA=529713d691506617320747f7330c7acf0fe1fa5b
           # RyuujiX/SkyWalker_4.4 tidak bisa diakses publik, jadi commit diambil dari repo kamu sendiri (origin)
           if ! git cat-file -e "$SHA^{commit}" 2>/dev/null; then
             git fetch -q --depth=2 origin "$SHA" || {
