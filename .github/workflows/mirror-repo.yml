@@ -1,4 +1,4 @@
-name: Mirror Repo Publik ke Akun Saya
+name: Mirror Repo Publik ke Akun Saya (WAJIB BIKIN REPO BARU DULU)
 on:
   workflow_dispatch:
     inputs:
