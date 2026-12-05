@@ -9,7 +9,7 @@ on:
       branch:
         description: 'Branch / tag / commit yang di-checkout'
         required: true
-        default: '10-miui'
+        default: 'r5-hmp-ryujix'
       defconfig:
         description: 'Nama file defconfig (dicari otomatis di arch/arm64/configs)'
         required: true
