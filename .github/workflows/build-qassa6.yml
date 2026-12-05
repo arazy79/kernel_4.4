@@ -9,11 +9,11 @@ on:
       branch:
         description: 'Branch / tag / commit yang di-checkout'
         required: true
-        default: 'r5-hmp-ryujix'
+        default: '10-miui'
       defconfig:
         description: 'Nama file defconfig (dicari otomatis di arch/arm64/configs)'
         required: true
-        default: 'X00TD_defconfig'
+        default: 'X00T_defconfig'
       toolchain:
         description: 'gnu = gcc 13 bawaan Ubuntu 24.04 (default, sudah terbukti boot) | llvm = Proton clang 13 | gcc = GCC 9 (Ubuntu 22.04 cross, lewat apt)'
         type: choice
@@ -59,7 +59,7 @@ on:
         type: boolean
         default: false
       pie_wifi:
-        description: 'Pakai driver WiFi Pie (CAF 7.2, seri 4.1.30.x): 3 folder WiFi dikembalikan ke kondisi SEBELUM commit ec8656af (README SkyWalker). Untuk tes hotspot limited'
+        description: 'Pakai driver WiFi Pie (CAF 7.2, qcacld 5.1.1.77V) dari repo publik RyuujiX/android_kernel_asus_sdm660 (kondisi sebelum commit ec8656af). Untuk tes hotspot limited'
         type: boolean
         default: false
       wifi_donor:
@@ -94,34 +94,27 @@ jobs:
           set -e
           git config --global user.email "ci@github.com"
           git config --global user.name "GitHub Actions"
-          SHA=529713d691506617320747f7330c7acf0fe1fa5b
-          # RyuujiX/SkyWalker_4.4 tidak bisa diakses publik, jadi commit diambil dari repo kamu sendiri (origin)
-          if ! git cat-file -e "$SHA^{commit}" 2>/dev/null; then
-            git fetch -q --depth=2 origin "$SHA" || {
-              echo "fetch per-SHA gagal, ambil seluruh history (lebih lama)..."
-              git fetch -q --unshallow origin || git fetch -q origin
-            }
-          fi
-          if ! git cat-file -e "$SHA^{commit}" 2>/dev/null; then
-            echo "::error::commit $SHA tidak ada di repo/branch ini. Cek di browser: https://github.com/${{ github.event.inputs.repo }}/commit/$SHA"
+          # Commit ec8656af ("drivers: staging: Remove Pie WiFi Drivers") ada di repo publik RyuujiX/android_kernel_asus_sdm660,
+          # bukan di repo kamu. Parent-nya (feceebc8) = kondisi terakhir dengan driver WiFi Pie (qcacld 5.1.1.77V).
+          # Commit itu cuma mengubah 3 folder WiFi, jadi menyalin 3 folder dari parent sama dengan revert.
+          PIE_SHA=feceebc8c5d080bf7136a83cc3129f22b13aad8e
+          git fetch -q --depth=1 https://github.com/RyuujiX/android_kernel_asus_sdm660.git "$PIE_SHA"
+          PIE=$(git rev-parse FETCH_HEAD)
+          if [ "$PIE" != "$PIE_SHA" ]; then
+            echo "::error::SHA hasil fetch ($PIE) tidak sama dengan yang diminta ($PIE_SHA)"
             exit 1
           fi
-          PARENT=$(git rev-parse "$SHA^")
-          echo "Commit driver R : $SHA"
-          echo "Parent (Pie)    : $PARENT"
-          echo "--- path yang diubah commit itu (dikelompokkan) ---"
-          git diff-tree --no-commit-id --name-only -r "$SHA" | sed -E 's#^(drivers/staging/[^/]+)/.*#\1/#' | sort | uniq -c | sort -rn | head -30 || true
+          echo "Sumber driver Pie: RyuujiX/android_kernel_asus_sdm660 @ $PIE"
           for d in qcacld-3.0 fw-api qca-wifi-host-cmn; do
-            rm -rf "drivers/staging/$d"
-            if git cat-file -e "$PARENT:drivers/staging/$d" 2>/dev/null; then
-              git checkout "$PARENT" -- "drivers/staging/$d"
-              echo "dipulihkan dari parent: $d"
-            else
-              echo "::warning::$d tidak ada di parent commit, dibiarkan terhapus"
+            if ! git cat-file -e "$PIE:drivers/staging/$d" 2>/dev/null; then
+              echo "::error::drivers/staging/$d tidak ada di commit $PIE"
+              exit 1
             fi
           done
+          rm -rf drivers/staging/qcacld-3.0 drivers/staging/fw-api drivers/staging/qca-wifi-host-cmn
+          git checkout "$PIE" -- drivers/staging/qcacld-3.0 drivers/staging/fw-api drivers/staging/qca-wifi-host-cmn
           git add -A drivers/staging
-          git commit -q -m "wifi: use Pie CAF 7.2 drivers (state before $SHA)" || echo "tidak ada perubahan untuk di-commit"
+          git commit -q -m "wifi: use Pie CAF 7.2 drivers (from $PIE)" || echo "tidak ada perubahan untuk di-commit"
           echo "Driver WiFi Pie dipasang"
       - name: Replace WiFi drivers from donor repo
         if: ${{ github.event.inputs.pie_wifi != 'true' && github.event.inputs.wifi_donor != '' }}
